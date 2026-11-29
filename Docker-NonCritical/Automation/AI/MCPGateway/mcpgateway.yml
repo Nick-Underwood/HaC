@@ -1,0 +1,78 @@
+services:
+  # IBM ContextForge MCP Gateway - Central gateway for all MCP servers
+  mcp-postgres:
+    image: <REDACTED_HOST>/nicholas/postgres:15
+    container_name: mcp-postgres
+    restart: unless-stopped
+    networks:
+      - mcpnet
+    environment:
+      - POSTGRES_DB=mcpgateway
+      - POSTGRES_USER=${MCP_DB_USERNAME:-mcpuser}
+      - POSTGRES_PASSWORD=${MCP_DB_PASSWORD}
+    volumes:
+      - mcpgateway_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d mcpgateway -U ${MCP_DB_USERNAME:-mcpuser}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    labels:
+      - "ha.monitor=true"
+      - "ha.category=tools"
+      - "ha.compose-file=Docker-NonCritical/Automation/AI/MCPGateway/mcpgateway.yml"
+      - "ha.service-name=mcp-postgres"
+
+  # One-time compatibility guard for legacy MCP Gateway schemas.
+  mcp-db-compat:
+    image: <REDACTED_HOST>/nicholas/postgres:15
+    container_name: mcp-db-compat
+    restart: "no"
+    networks:
+      - mcpnet
+    depends_on:
+      mcp-postgres:
+        condition: service_healthy
+    environment:
+      # Env-indirected (was a literal password in git until t_a180fa2a):
+      # value is MCP_DB_PASSWORD from the Forgejo secret, supplied via .env.
+      - PGPASSWORD=${MCP_DB_PASSWORD}
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        psql -h mcp-postgres -U ${MCP_DB_USERNAME:-mcpuser} -d mcpgateway -v ON_ERROR_STOP=1 <<'SQL'
+        ALTER TABLE IF EXISTS tool_plugin_bindings
+          ADD COLUMN IF NOT EXISTS on_error VARCHAR(16);
+        SQL
+    labels:
+      - "ha.monitor=false"
+      - "ha.category=tools"
+      - "ha.compose-file=Docker-NonCritical/Automation/AI/MCPGateway/mcpgateway.yml"
+      - "ha.service-name=mcp-db-compat"
+
+  # Redis for MCP Gateway caching and federation
+  redis:
+    image: <REDACTED_HOST>/nicholas/redis:alpine
+    container_name: mcp-redis
+    restart: unless-stopped
+    networks:
+      - mcpnet
+    volumes:
+      - /srv/mcp-gateway/redis:/data
+    labels:
+      - "ha.monitor=true"
+      - "ha.category=tools"
+      - "ha.compose-file=Docker-NonCritical/Automation/AI/MCPGateway/mcpgateway.yml"
+      - "ha.service-name=redis"
+
+networks:
+  mcpnet:
+    name: mcpnet
+    external: true
+  aiproxy:
+    external: true
+
+volumes:
+  mcpgateway_postgres_data:

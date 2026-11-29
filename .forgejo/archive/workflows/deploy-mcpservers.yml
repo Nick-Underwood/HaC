@@ -1,0 +1,101 @@
+name: Deploy MCP Servers
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "Docker-NonCritical/Automation/AI/MCPGateway/mcpservers.yml"
+      - "Docker-NonCritical/Automation/AI/MCPGateway/mcp-servers/**"
+      - ".forgejo/workflows/deploy-mcpservers.yml"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: <REDACTED_HOST>
+
+    defaults:
+      run:
+        shell: sh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify compose file exists
+        run: |
+          ls -l "./Docker-NonCritical/Automation/AI/MCPGateway/mcpservers.yml"
+
+      - name: Authenticate to local registry
+        env:
+          FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
+        run: |
+          echo "$FORGEJO_TOKEN" | docker login <REDACTED_HOST> -u nicholas --password-stdin
+      - name: Deploy MCP Servers
+        working-directory: "./Docker-NonCritical/Automation/AI/MCPGateway"
+        env:
+          VIKUNJA_URL: ${{ vars.VIKUNJA_URL }}
+          VIKUNJA_API_TOKEN: ${{ secrets.VIKUNJA_API_TOKEN }}
+          N8N_URL: ${{ vars.N8N_URL }}
+          N8N_API_KEY: ${{ secrets.N8N_API_KEY }}
+          N8N_MCP_AUTH_TOKEN: ${{ secrets.N8N_MCP_AUTH_TOKEN }}
+          HOMEBOX_URL: ${{ vars.HOMEBOX_URL }}
+          HOMEBOX_EMAIL: ${{ secrets.HOMEBOX_EMAIL }}
+          HOMEBOX_PASSWORD: ${{ secrets.HOMEBOX_PASSWORD }}
+          FORGEJO_URL: ${{ vars.FORGEJO_URL }}
+          FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
+          DOCKHAND_URL: ${{ vars.DOCKHAND_URL }}
+          DOCKHAND_USERNAME: ${{ secrets.DOCKHAND_MCP_USERNAME }}
+          DOCKHAND_PASSWORD: ${{ secrets.DOCKHAND_MCP_PASSWORD }}
+          OMADA_URL: ${{ vars.OMADA_URL }}
+          OMADA_USERNAME: ${{ secrets.OMADA_USERNAME }}
+          OMADA_PASSWORD: ${{ secrets.OMADA_PASSWORD }}
+          OMADA_SITE_ID: ${{ vars.OMADA_SITE_ID }}
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: |
+          # Validate required secrets
+          for var in VIKUNJA_API_TOKEN N8N_API_KEY N8N_MCP_AUTH_TOKEN HOMEBOX_EMAIL HOMEBOX_PASSWORD DOCKHAND_USERNAME DOCKHAND_PASSWORD FORGEJO_TOKEN OMADA_USERNAME OMADA_PASSWORD ALPACA_API_KEY ALPACA_SECRET_KEY; do
+            eval val=\$$var
+            if [ -z "$val" ]; then
+              echo "Missing required secret: $var" >&2
+              exit 1
+            fi
+          done
+
+          # Validate required vars
+          for var in VIKUNJA_URL N8N_URL HOMEBOX_URL DOCKHAND_URL FORGEJO_URL OMADA_URL; do
+            eval val=\$$var
+            if [ -z "$val" ]; then
+              echo "Missing required variable: $var" >&2
+              exit 1
+            fi
+          done
+
+          # Compute checksum of compose file + custom server source files
+          checksum=$(cat mcpservers.yml \
+            mcp-servers/homebox/Dockerfile \
+            mcp-servers/homebox/index.js \
+            mcp-servers/homebox/package.json \
+            mcp-servers/forgejo/Dockerfile \
+            mcp-servers/alpaca/Dockerfile \
+            mcp-servers/omada/Dockerfile \
+            mcp-servers/omada/index.js \
+            mcp-servers/omada/package.json \
+            | sha256sum | awk '{print $1}')
+          old=$(cat .mcpservers_checksum 2>/dev/null || echo "")
+
+          echo "Checksum: $checksum vs $old"
+
+          if [ "$checksum" != "$old" ]; then
+            echo "Redeploying MCP Servers"
+
+            docker compose -p mcpservers -f mcpservers.yml config --quiet
+            docker compose -p mcpservers -f mcpservers.yml pull dockhand-mcp
+            docker compose -p mcpservers -f mcpservers.yml up -d --build --remove-orphans
+
+            # Save checksum
+            echo "$checksum" > .mcpservers_checksum
+          else
+            echo "No redeploy needed"
+          fi

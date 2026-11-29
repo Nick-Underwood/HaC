@@ -1,0 +1,57 @@
+name: Deploy IT-Tools
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: <REDACTED_HOST>
+    defaults:
+      run:
+        shell: sh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify compose file exists
+        run: ls -l "./Docker-NonCritical/Tools/IT-Tools/it-tools.yml"
+
+      - name: Authenticate to local registry
+        env:
+          FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
+        run: |
+          echo "$FORGEJO_TOKEN" | docker login <REDACTED_HOST> -u nicholas --password-stdin
+
+      - name: Recover IT-Tools (manual rollback)
+        working-directory: "./Docker-NonCritical/Tools/IT-Tools"
+        env:
+          DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}
+          CERTRESOLVER: ${{ vars.CERTRESOLVER }}
+        run: |
+          for var in DOMAIN_NAME CERTRESOLVER; do
+            eval val=\$$var
+            if [ -z "$val" ]; then
+              echo "Missing required variable: $var" >&2
+              exit 1
+            fi
+          done
+
+          docker compose -p it-tools -f it-tools.yml up -d --force-recreate --remove-orphans
+
+      - name: Verify public endpoint converges to HTTP 200
+        run: |
+          url="https://<REDACTED_HOST>/"
+          elapsed=0
+          while [ "$elapsed" -lt 60 ]; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$url")
+            if [ "$code" = "200" ]; then
+              echo "IT-Tools public endpoint returned HTTP 200"
+              exit 0
+            fi
+            echo "Waiting for HTTP 200 (got $code)..."
+            sleep 5
+            elapsed=$((elapsed + 5))
+          done
+          echo "IT-Tools endpoint did not return HTTP 200 within 60s" >&2
+          exit 1

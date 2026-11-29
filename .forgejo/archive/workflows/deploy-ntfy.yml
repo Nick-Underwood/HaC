@@ -1,0 +1,101 @@
+name: Deploy ntfy
+
+on:
+  # Dockhand Git stack ntfy is the canonical lifecycle owner.
+  # Keep this workflow as an explicit rollback/manual recovery path only.
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: <REDACTED_HOST>
+
+    defaults:
+      run:
+        shell: sh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify compose file exists
+        run: ls -l "./Docker-NonCritical/Tools/ntfy/ntfy.yml"
+
+      - name: Authenticate to local registry
+        env:
+          FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
+        run: |
+          echo "$FORGEJO_TOKEN" | docker login <REDACTED_HOST> -u nicholas --password-stdin
+      - name: Deploy ntfy
+        working-directory: "./Docker-NonCritical/Tools/ntfy"
+        env:
+          TZ: ${{ vars.TZ }}
+          DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}
+          CERTRESOLVER: ${{ vars.CERTRESOLVER }}
+        run: |
+          for var in TZ DOMAIN_NAME CERTRESOLVER; do
+            eval val=\$$var
+            if [ -z "$val" ]; then
+              echo "Missing required variable: $var" >&2
+              exit 1
+            fi
+          done
+
+          sudo mkdir -p /srv/ntfy
+          sudo chown -R nicholas:nicholas /srv/ntfy
+
+          defined_image=$(grep -m1 'image:' ntfy.yml | awk '{print $2}')
+          running_image=$(docker inspect -f '{{.Config.Image}}' ntfy 2>/dev/null || echo "none")
+          running_state=$(docker inspect -f '{{.State.Status}}' ntfy 2>/dev/null || echo "missing")
+          checksum=$(sha256sum ntfy.yml | awk '{print $1}')
+          old=$(cat ~/.hac-noncritical/.ntfy_checksum 2>/dev/null || echo "")
+
+          # A stopped container is not a healthy deployment. Reconcile it even
+          # when the image and compose checksum are unchanged.
+          if [ "$defined_image" != "$running_image" ] || [ "$checksum" != "$old" ] || [ "$running_state" != "running" ]; then
+            echo "Reconciling ntfy (image=$running_image state=$running_state checksum_changed=$([ \"$checksum\" != \"$old\" ] && echo yes || echo no))..."
+            mkdir -p ~/.hac-noncritical
+
+            docker compose -p ntfy -f ntfy.yml up -d --force-recreate --remove-orphans
+
+            healthy=no
+            i=1
+            while [ "$i" -le 30 ]; do
+              status=$(docker inspect -f '{{.State.Health.Status}}' ntfy 2>/dev/null || echo missing)
+              if [ "$status" = healthy ]; then
+                healthy=yes
+                break
+              fi
+              sleep 2
+              i=$((i + 1))
+            done
+            if [ "$healthy" != yes ]; then
+              echo "ntfy did not reach healthy state" >&2
+              docker inspect ntfy --format 'status={{.State.Status}} health={{.State.Health.Status}} exit={{.State.ExitCode}}' || true
+              exit 1
+            fi
+
+            echo "$checksum" > ~/.hac-noncritical/.ntfy_checksum
+          else
+            echo "No changes detected and ntfy is running/healthy; skipping redeploy"
+          fi
+
+          test "$(docker inspect -f '{{.State.Health.Status}}' ntfy)" = healthy
+
+          # Traefik consumes Docker events asynchronously. Wait for the public
+          # router to converge instead of declaring success during its brief
+          # stale-IP window.
+          public_ok=no
+          i=1
+          while [ "$i" -le 30 ]; do
+            if curl --fail --silent --show-error --max-time 10 "https://ntfy.${DOMAIN_NAME}/v1/health" >/dev/null; then
+              public_ok=yes
+              break
+            fi
+            sleep 2
+            i=$((i + 1))
+          done
+          if [ "$public_ok" != yes ]; then
+            echo "ntfy public route did not converge" >&2
+            exit 1
+          fi
+          echo "ntfy deployment and public health verification passed"
