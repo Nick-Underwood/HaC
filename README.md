@@ -7,7 +7,7 @@ I keep Compose files and service notes here. Core services are separate from med
 
 ## How I run it
 
-Forgejo holds the config and runs CI. Dockhand manages the stacks that have moved over; some older stacks still use Forgejo deployment workflows. OpenBao supplies secrets where those stacks are wired for it. Before changing a service, check what deploys it so two systems don't try to take over the same stack.
+Forgejo holds the config and runs CI. Dockhand manages Compose stacks. Forgejo checks for updates and can apply them manually; a push doesn't trigger a Forgejo deploy. OpenBao supplies secrets for stacks that use it.
 
 The current setup has moved the AI services into a dedicated stack, switched n8n to a SQLite-backed runtime, and moved Wazuh back to upstream images. The Compose examples here don't cover all of those changes yet.
 
