@@ -1,5 +1,3 @@
 # Wazuh Setup Guide
 
-> **This document has moved to Outline.**
->
-> [View in Outline →](https://<REDACTED_HOST>/doc/wazuh-setup-guide-NcaJmbMvOU)
+See the files in this directory for the service configuration.

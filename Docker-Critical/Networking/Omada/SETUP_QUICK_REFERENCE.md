@@ -1,5 +1,3 @@
 # Omada Controller Quick Reference
 
-> **This document has moved to Outline.**
->
-> [View in Outline →](https://<REDACTED_HOST>/doc/omada-controller-quick-reference-O2nyVaYfHX)
+See the files in this directory for the service configuration.

@@ -1,8 +1,8 @@
-# Task Automation Bootstrap (ADHD-First)
+# Task automation
 
-This directory is the first implementation slice for the task automation strategy.
+These templates connect Microsoft To Do, Vikunja, Forgejo, and Outline.
 
-Goals of this phase:
+What’s here:
 - Lock the canonical task model before live workflow rollout.
 - Provide n8n workflow templates for:
   - Microsoft To Do <-> Vikunja sync
