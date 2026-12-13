@@ -44,13 +44,9 @@
 
 | Workflow | Compose path | Live project/container(s) | HoE | Curr | Img | Risk | Decision |
 |----------|--------------|---------------------------|-----|------|-----|------|----------|
-| deploy-forgejo.yml | `Docker-Critical/Management/Git - Forgejo/git.yml` | `forgejo` (codeberg.org/forgejo/forgejo:14) + `git-db` (postgres:15) | `.51` | Forgejo runner | pull | **control-plane + stateful** | DEFER (FOREVER: source of CI/CD, must remain Forgejo build/release) |
 | deploy-traefik-critical.yml | `Docker-Critical/Networking/Proxy/proxy.yml` | `traefik` (<REDACTED_HOST>/nicholas/traefik:latest) | `.51` | Forgejo runner | pull | **control-plane + stateful** (acme.json) | DEFER (separate gate) |
 | deploy-traefik-noncritical.yml | `Docker-NonCritical/Networking/Proxy/proxy.yml` | `traefik` | `.52` | Forgejo runner | pull | **control-plane + stateful** | DEFER (separate gate) |
 | deploy-docker-socket-proxy-critical.yml | `Docker-Critical/Tools/DockerSocketProxy/docker-socket-proxy.yml` | `docker-socket-proxy` | `.51` | Forgejo runner | pull | **control-plane** | DEFER (separate gate) |
-| deploy-authentik.yml | `Docker-Critical/Auth/Authentik.yml` | `nicholas-server-1`, `nicholas-worker-1`, `authentik-db`, `authentik-redis` | `.51` | Forgejo runner | pull | stateful | CAND (defer if auth drift risk) |
-| deploy-vaultwarden.yml | `Docker-Critical/Auth/vaultwarden.yml` | `vaultwarden`, `vaultwarden-db` | `.51` | Forgejo runner | pull | stateful | CAND |
-| deploy-homebox.yml | `Docker-Critical/Management/HomeBox/homebox.yml` | `homebox` | `.51` | Forgejo runner | pull | stateless | CAND (pilot) |
 | deploy-uptime-kuma.yml | `Docker-Critical/Management/UptimeKuma/uptime-kuma.yml` | `uptime-kuma` | `.51` | Forgejo runner | pull | stateless | CAND (pilot) |
 | deploy-kiwix.yml | `Docker-Critical/Home/Kiwix/kiwix.yml` | `kiwix-serve` | `.51` | Forgejo runner | pull | stateless | CAND (pilot) |
 | deploy-influxdb.yml | `Docker-Critical/Tools/InfluxDB/influxdb.yml` | `influxdb` | `.51` | Forgejo runner | pull | stateful | CAND |
@@ -64,7 +60,6 @@
 | deploy-docker-exporters.yml | `Docker-Critical/Home/docker-exporters.yml` | `cadvisor`, `node-exporter` | `.52` | Forgejo runner | pull | stateless | CAND (pilot) |
 | deploy-hermes.yml | `Docker-NonCritical/Automation/AI/Hermes/hermes.yml` | `hermes-gateway`, `hermes-dashboard`, `mnemosyne-sync` | `.52` | Forgejo runner | pull | stateless | CAND (pilot) |
 | <REDACTED_HOST>.yml | `Docker-NonCritical/Automation/AI/Hermes/<REDACTED_HOST>.yml` | `hermes-gateway` (ghcr.io/nousresearch/hermes-agent:main) | `.52` | Forgejo runner | pull | stateless | CAND |
-| deploy-mcpgateway.yml | `Docker-NonCritical/Automation/AI/MCPGateway/mcpgateway.yml` | `mcp-gateway`, `mcp-postgres`, `redis` | `.52` | Forgejo runner | pull | stateful | CAND (defer if DB drift) |
 | deploy-mcpservers.yml | `Docker-NonCritical/Automation/AI/MCPGateway/mcpservers.yml` | `mcpservers-*` (all MCP upstreams) | `.52` | Forgejo runner | **build** (`--build`) | stateful | DEFER (build gate) |
 | deploy-monitoring.yml | `Docker-NonCritical/Management/Monitoring/monitoring.yml` | `prometheus`, `grafana`, `alertmanager`, `opnsense_exporter`, `ha_exporter`, `mon-*` | `.52` | Forgejo runner | pull | stateful | CAND (defer if prom DB drift) |
 | deploy-ntfy.yml | `Docker-NonCritical/Management/.../ntfy.yml` | `ntfy` | `.52` | Forgejo runner | pull | stateless | CAND (pilot) |
@@ -82,7 +77,6 @@
 | deploy-lidarr.yml | `Docker-NonCritical/Media/Lidarr/lidarr.yml` | `lidarr` | `.52` | Forgejo runner | pull | stateless | CAND |
 | deploy-sonarr.yml | `Docker-NonCritical/Media/Sonarr/sonarr.yml` | `sonarr` | `.52` | Forgejo runner | pull | stateless | CAND |
 | deploy-ebook.yml | `Docker-NonCritical/Media/Books/ebook.yml` | `audiobookshelf`, `kavita` | `.52` | Forgejo runner | pull | stateful | CAND |
-| deploy-openwebui.yml | `Docker-NonCritical/Automation/AI/openwebui.yml` | `open-webui` | `.52` | Forgejo runner | pull | stateful | CAND |
 | deploy-grafana/pm/etc | `Docker-NonCritical/Management/Monitoring/*` | `grafana`, `alertmanager`, `prometheus`, `opnsense_exporter`, `ha_exporter` | `.52` | Forgejo runner | pull | stateful | CAND |
 | deploy-wazuh.yml | `Docker-NonCritical/Security/Wazuh/wazuh.yml` | `wazuh.dashboard`, `wazuh.indexer`, `wazuh.manager` | `.52` | Forgejo runner | pull | stateful + secrets | CAND (defer if secret drift) |
 | deploy-crowdsec.yml | `Docker-NonCritical/Security/Crowdsec/crowdsec.yml` | `crowdsec` | `.52` | Forgejo runner | pull | stateless | CAND (pilot) |

@@ -55,8 +55,7 @@ deploys, then idempotently creates `admin@<REDACTED_HOST>` and checks SMTP/IMAP/
 
 ## Authentik follow-up (GUI, not in git)
 
-The SMTP connection is wired in `Authentik.yml` (host `mailserver`, port 25,
-no TLS, from `noreply@<REDACTED_HOST>`). After the mail stack is up:
+After the mail stack is up, check the SMTP settings in your Authentik installation:
 
 1. **System → Settings → Email** and confirm the values match (they're
    pre-set via env, but verify):
